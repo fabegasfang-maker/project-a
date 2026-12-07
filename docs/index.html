@@ -101,6 +101,7 @@ const KEY='ledger.v1';
 const DEF=()=>({ver:1,entries:[],
   cats:{exp:['อาหาร','กาแฟ','ค่าใช้จ่ายลูก','ให้ภรรยา','ของใช้ในบ้าน','อื่นๆ'],inc:['เงินเดือน','รายได้เสริม','อื่นๆ']},
   quick:[
+    {id:'q0',type:'exp',cat:'อาหาร',amount:null,note:'ค่าอาหารครอบครัว',label:'ค่าอาหารครอบครัว'},
     {id:'q1',type:'exp',cat:'อาหาร',amount:60,note:'ค่าอาหาร',label:'ค่าอาหาร'},
     {id:'q2',type:'exp',cat:'กาแฟ',amount:50,note:'กาแฟ',label:'กาแฟ'},
     {id:'q3',type:'exp',cat:'ค่าใช้จ่ายลูก',amount:null,note:'',label:'ลูก'},
@@ -108,7 +109,7 @@ const DEF=()=>({ver:1,entries:[],
     {id:'q5',type:'exp',cat:'ของใช้ในบ้าน',amount:null,note:'',label:'ของใช้บ้าน'}
   ],lastExport:null,autoBackup:true,autoBackupDays:7});
 let S=load();
-function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);const s=Object.assign(DEF(),o);if(Array.isArray(s.quick))s.quick.forEach(q=>{if(q.id==='q1'&&(q.label==='ข้าวมื้อ'||q.note==='ข้าวมื้อ')){q.label='ค่าอาหาร';q.note='ค่าอาหาร'}if(q.id==='q2'){q.cat='กาแฟ';q.label=q.label||'กาแฟ'}});if(s.cats&&s.cats.exp&&!s.cats.exp.includes('กาแฟ'))s.cats.exp.splice(1,0,'กาแฟ');if(s.autoBackup===undefined)s.autoBackup=true;if(!s.autoBackupDays)s.autoBackupDays=7;return s}}catch(e){}return DEF()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);const s=Object.assign(DEF(),o);if(Array.isArray(s.quick)){s.quick.forEach(q=>{if(q.id==='q1'&&(q.label==='ข้าวมื้อ'||q.note==='ข้าวมื้อ')){q.label='ค่าอาหาร';q.note='ค่าอาหาร'}if(q.id==='q2'){q.cat='กาแฟ';q.label=q.label||'กาแฟ'}});if(!s.quick.some(q=>q.id==='q0'||q.label==='ค่าอาหารครอบครัว'))s.quick.unshift({id:'q0',type:'exp',cat:'อาหาร',amount:null,note:'ค่าอาหารครอบครัว',label:'ค่าอาหารครอบครัว'});}if(s.cats&&s.cats.exp&&!s.cats.exp.includes('กาแฟ'))s.cats.exp.splice(1,0,'กาแฟ');if(s.autoBackup===undefined)s.autoBackup=true;if(!s.autoBackupDays)s.autoBackupDays=7;return s}}catch(e){}return DEF()}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('บันทึกลงเครื่องไม่สำเร็จ: '+e.message+'\nลองส่งออกข้อมูลสำรองไว้ก่อน')}}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
