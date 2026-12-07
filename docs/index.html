@@ -79,6 +79,10 @@ label.cb{display:flex;align-items:center;margin:10px 0;font-size:15px}
 .li{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .li button{color:var(--exp);padding:4px 10px;font-size:18px}
 .add{display:flex;gap:8px;margin-top:8px}.add input{flex:1}.add button{background:var(--chip);border-radius:12px;padding:0 16px;font-weight:600}
+.bk{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bk .btn{flex:none;padding:11px 16px}
+.bk.due{background:#fef3c7;border-color:#f59e0b;color:#78350f}
+.bk.due .mut{color:#92400e}
 .tip{font-size:13px;color:var(--mut);line-height:1.55}
 </style>
 </head>
@@ -132,6 +136,20 @@ const ico=c=>ICONS[c]||'🔖';
 const cats=t=>S.cats[t]||[];
 const sumBy=(a,t)=>a.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
 const sorted=a=>[...a].sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
+/* ---- เตือนสำรองข้อมูล: ทุก 7 วัน หรือจดใหม่ครบ 20 รายการ ---- */
+const BK_DAYS=7,BK_COUNT=20;
+const pending=()=>S.entries.filter(e=>e.ts>(S.lastExport||0)).length;
+function backupStatus(){
+  if(!S.entries.length)return {due:false,text:'ยังไม่มีข้อมูลให้สำรอง'};
+  const p=pending();
+  if(!S.lastExport)return {due:true,text:`ยังไม่เคยสำรอง · ${p} รายการยังไม่ถูกสำรอง`};
+  const days=Math.floor((Date.now()-S.lastExport)/864e5);
+  if(days>=BK_DAYS)return {due:true,text:`ไม่ได้สำรองมา ${days} วัน · ${p} รายการใหม่`};
+  if(p>=BK_COUNT)return {due:true,text:`มี ${p} รายการใหม่ที่ยังไม่ได้สำรอง`};
+  return {due:false,text:`สำรองล่าสุด ${days?days+' วันก่อน':'วันนี้'} · ใหม่ ${p} รายการ`};
+}
+function toastBackup(){const t=$('#toast');t.innerHTML=`จดใหม่ ${pending()} รายการแล้วที่ยังไม่ได้สำรอง <button data-act="exjson">สำรองเลย</button>`;t.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',10000)}
+function checkBackupNudge(delay){const p=pending();if(p>0&&p%BK_COUNT===0)setTimeout(toastBackup,delay)}
 let toastT;
 function toast(msg,undoId){const t=$('#toast');t.innerHTML=esc(msg)+(undoId?` <button data-act="undo" data-id="${undoId}">เลิกทำ</button>`:'');t.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',undoId?4500:2200)}
 
@@ -152,9 +170,9 @@ const row=e=>`<div class="row" data-act="edit" data-id="${e.id}"><div class="ic"
 function vHome(){
   const t=todayStr(),ms=t.slice(0,7);
   const te=sorted(S.entries.filter(e=>e.date===t)),me=S.entries.filter(e=>e.date.startsWith(ms));
-  const stale=S.entries.length>0&&(!S.lastExport||(Date.now()-S.lastExport)>30*864e5);
+  const bk=backupStatus();
   return `<h1>💸 ${pd(t).toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long'})}</h1>
-  ${stale?`<div class="warn">⚠️ ยังไม่ได้สำรองข้อมูลเกิน 30 วัน — <b data-act="goset" style="text-decoration:underline">ไปส่งออกข้อมูล</b></div>`:''}
+  <div class="card bk ${bk.due?'due':''}"><div><b>${bk.due?'⚠️ ':'💾 '}สำรองข้อมูล</b><div class="mut">${esc(bk.text)}</div></div><button class="btn" data-act="exjson">สำรองเลย</button></div>
   <div class="card"><div class="mut">วันนี้</div>
     <div class="grid2"><div><div class="mut">จ่าย</div><div class="big exp">${fmt(sumBy(te,'exp'))}</div></div>
     <div><div class="mut">รับ</div><div class="big inc">${fmt(sumBy(te,'inc'))}</div></div></div>
@@ -199,7 +217,7 @@ function vSet(){
   const catBlock=(t,title)=>`<div class="card"><b>${title}</b>${cats(t).map((c,i)=>`<div class="li"><span>${ico(c)} ${esc(c)}</span><button data-act="delcat" data-t="${t}" data-i="${i}">×</button></div>`).join('')}<div class="add"><input id="nc-${t}" placeholder="เพิ่มหมวดใหม่"><button data-act="addcat" data-t="${t}">เพิ่ม</button></div></div>`;
   return `<h1>⚙️ ตั้งค่า</h1>
   <div class="card"><b>💾 สำรอง / ย้ายเครื่อง</b>
-   <p class="tip">ข้อมูลทั้งหมดอยู่ในเครื่องนี้ (${S.entries.length} รายการ) · สำรองล่าสุด: <b>${last}</b><br>ก่อนเปลี่ยนเครื่อง: กด “ส่งออก JSON” แล้วเก็บไฟล์ไว้ใน iCloud Drive/ไฟล์ ในเครื่องใหม่กด “นำเข้า” เลือกไฟล์นั้น</p>
+   <p class="tip">ข้อมูลทั้งหมดอยู่ในเครื่องนี้ (${S.entries.length} รายการ) · สำรองล่าสุด: <b>${last}</b><br>⚠️ ถ้าลบไอคอนออกจากหน้าจอโฮม ข้อมูลจะหายหมด ต้องมีไฟล์สำรองไว้เสมอ<br>ก่อนเปลี่ยนเครื่อง: กด “ส่งออก JSON” แล้วเก็บไฟล์ไว้ใน iCloud Drive/ไฟล์ ในเครื่องใหม่กด “นำเข้า” เลือกไฟล์นั้น</p>
    <div class="btnrow" style="margin:6px 0"><button class="btn" data-act="exjson">ส่งออก JSON (ทั้งหมด)</button></div>
    <div class="btnrow" style="margin:6px 0"><button class="btn ghost" data-act="excsv">ส่งออก CSV (เปิดใน Excel)</button><button class="btn ghost" data-act="import">นำเข้าไฟล์ JSON</button></div></div>
   <div class="card"><b>⚡ ปุ่มด่วน</b>${S.quick.map(q=>`<div class="li"><span>${ico(q.cat)} ${esc(q.label)} <span class="mut">${q.amount?'฿'+fmt(q.amount):''}</span></span><button data-act="delquick" data-id="${q.id}">×</button></div>`).join('')||'<div class="mut">ไม่มี</div>'}<p class="tip">เพิ่มปุ่มใหม่: ตอนเพิ่มรายการให้ติ๊ก “บันทึกเป็นปุ่มด่วน”</p></div>
@@ -345,14 +363,14 @@ const ACT={
     const rec={id:form.id||uid(),type:form.type,amount:amt,cat:form.cat,note:form.note.trim(),date:form.date||todayStr(),ts:Date.now()};
     if(form.id){const i=S.entries.findIndex(e=>e.id===form.id);if(i>=0)S.entries[i]={...S.entries[i],...rec,ts:S.entries[i].ts}}else S.entries.push(rec);
     if(form.saveQuick)S.quick.push({id:uid(),type:rec.type,cat:rec.cat,amount:amt,note:rec.note,label:rec.note||rec.cat});
-    persist();closeSheet();render();toast('บันทึกแล้ว ✓');
+    const isNew=!form.id;persist();closeSheet();render();toast('บันทึกแล้ว ✓');if(isNew)checkBackupNudge(2400);
   },
   del:()=>{if(!confirm('ลบรายการนี้?'))return;S.entries=S.entries.filter(e=>e.id!==form.id);persist();closeSheet();render();toast('ลบแล้ว')},
   quick:t=>{
     const q=S.quick.find(x=>x.id===t.dataset.id);if(!q)return;
     if(!q.amount)return openSheet(null,{type:q.type,cat:q.cat,note:q.note});
     const rec={id:uid(),type:q.type,amount:q.amount,cat:q.cat,note:q.note,date:todayStr(),ts:Date.now()};
-    S.entries.push(rec);persist();render();toast(`บันทึก ${q.label} ฿${fmt(q.amount)}`,rec.id);
+    S.entries.push(rec);persist();render();toast(`บันทึก ${q.label} ฿${fmt(q.amount)}`,rec.id);checkBackupNudge(4800);
   },
   undo:t=>{S.entries=S.entries.filter(e=>e.id!==t.dataset.id);persist();render();$('#toast').style.display='none'},
   prev:()=>{shift(-1);render()},next:()=>{shift(1);render()},
