@@ -105,6 +105,7 @@ const KEY='ledger.v1';
 const DEF=()=>({ver:1,entries:[],
   cats:{exp:['อาหาร','กาแฟ','ค่าใช้จ่ายลูก','ให้ภรรยา','ของใช้ในบ้าน','ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน','อื่นๆ'],inc:['เงินเดือน','รายได้เสริม','อื่นๆ']},
   quick:[
+    {id:'q0',type:'exp',cat:'อาหาร',amount:null,note:'ค่าอาหารครอบครัว',label:'ค่าอาหารครอบครัว'},
     {id:'q1',type:'exp',cat:'อาหาร',amount:60,note:'ค่าอาหาร',label:'ค่าอาหาร'},
     {id:'q2',type:'exp',cat:'กาแฟ',amount:50,note:'กาแฟ',label:'กาแฟ'},
     {id:'q3',type:'exp',cat:'ค่าใช้จ่ายลูก',amount:null,note:'',label:'ลูก'},
@@ -112,10 +113,10 @@ const DEF=()=>({ver:1,entries:[],
     {id:'q5',type:'exp',cat:'ของใช้ในบ้าน',amount:null,note:'',label:'ของใช้บ้าน'}
   ],lastExport:null,annualCats:1});
 let S=load();
-function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);const s=Object.assign(DEF(),o);if(Array.isArray(s.quick))s.quick.forEach(q=>{if(q.id==='q1'&&(q.label==='ข้าวมื้อ'||q.note==='ข้าวมื้อ')){q.label='ค่าอาหาร';q.note='ค่าอาหาร'}if(q.id==='q2'){q.cat='กาแฟ';q.label=q.label||'กาแฟ'}});if(s.cats&&s.cats.exp&&!s.cats.exp.includes('กาแฟ'))s.cats.exp.splice(1,0,'กาแฟ');if(!o.annualCats&&s.cats&&Array.isArray(s.cats.exp)){const at=['ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน'].filter(c=>!s.cats.exp.includes(c));let i=s.cats.exp.indexOf('อื่นๆ');if(i<0)i=s.cats.exp.length;s.cats.exp.splice(i,0,...at);s.annualCats=1}return s}}catch(e){}return DEF()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);const s=Object.assign(DEF(),o);if(Array.isArray(s.quick)){s.quick.forEach(q=>{if(q.id==='q1'&&(q.label==='ข้าวมื้อ'||q.note==='ข้าวมื้อ')){q.label='ค่าอาหาร';q.note='ค่าอาหาร'}if(q.id==='q2'){q.cat='กาแฟ';q.label=q.label||'กาแฟ'}});if(!s.quick.some(q=>q.id==='q0'||q.label==='ค่าอาหารครอบครัว'))s.quick.unshift({id:'q0',type:'exp',cat:'อาหาร',amount:null,note:'ค่าอาหารครอบครัว',label:'ค่าอาหารครอบครัว'})}if(s.cats&&s.cats.exp&&!s.cats.exp.includes('กาแฟ'))s.cats.exp.splice(1,0,'กาแฟ');if(!o.annualCats&&s.cats&&Array.isArray(s.cats.exp)){const at=['ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน'].filter(c=>!s.cats.exp.includes(c));let i=s.cats.exp.indexOf('อื่นๆ');if(i<0)i=s.cats.exp.length;s.cats.exp.splice(i,0,...at);s.annualCats=1}return s}}catch(e){}return DEF()}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('บันทึกลงเครื่องไม่สำเร็จ: '+e.message+'\nลองส่งออกข้อมูลสำรองไว้ก่อน')}}
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const todayStr=()=>ymd(new Date());
@@ -372,9 +373,22 @@ const ACT={
 };
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act]');if(t&&ACT[t.dataset.act]){ACT[t.dataset.act](t,ev)}});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){ui.q=ev.target.value;$('#list').innerHTML=histList()}});
-document.addEventListener('change',ev=>{if(ev.target.id==='nq-type'){const catSel=$('#nq-cat');if(!catSel)return;catSel.innerHTML=cats(ev.target.value).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}});
+document.addEventListener('change',ev=>{
+  if(ev.target.id==='nq-type'){const catSel=$('#nq-cat');if(!catSel)return;catSel.innerHTML=cats(ev.target.value).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');return}
+  if(ev.target.id==='autoBackup'){S.autoBackup=!!ev.target.checked;persist();toast(S.autoBackup?'เปิดเตือนสำรอง':'ปิดเตือนสำรอง');return}
+  if(ev.target.id==='backupDays'){S.autoBackupDays=num(ev.target.value)||7;persist();render()}
+});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 render();
+(function autoBackupPrompt(){
+  if(!S.autoBackup||!S.entries.length)return;
+  const days=S.autoBackupDays||7;
+  const stale=!S.lastExport||(Date.now()-S.lastExport)>days*864e5;
+  if(!stale)return;
+  if(sessionStorage.getItem('backupPrompted')==='1')return;
+  sessionStorage.setItem('backupPrompted','1');
+  setTimeout(()=>toast('ถึงเวลาสำรองข้อมูล — ไปที่ตั้งค่าหรือแตะแบนเนอร์'),800);
+})();
 </script>
 </body>
 </html>
