@@ -1,0 +1,37 @@
+name: Generate app icons
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/scripts/gen_icons.py'
+      - '.github/workflows/gen-icons.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pillow + fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil fonts-dejavu-core
+
+      - name: Generate icons
+        run: python3 .github/scripts/gen_icons.py
+
+      - name: Commit icons if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/icon-180.png docs/icon-192.png docs/icon-512.png
+          if git diff --staged --quiet; then
+            echo "No icon changes"
+          else
+            git commit -m "style: dark gray home-screen icon with white baht"
+            git push
+          fi

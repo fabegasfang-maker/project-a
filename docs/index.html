@@ -88,7 +88,6 @@ label.cb{display:flex;align-items:center;margin:10px 0;font-size:15px}
 </head>
 <body>
 <main id="view"></main>
-
 <nav id="nav">
   <button data-act="tab" data-v="home"><span class="i">🏠</span>วันนี้</button>
   <button data-act="tab" data-v="hist"><span class="i">📒</span>ประวัติ</button>
@@ -96,32 +95,27 @@ label.cb{display:flex;align-items:center;margin:10px 0;font-size:15px}
   <button data-act="tab" data-v="sum"><span class="i">📊</span>สรุป</button>
   <button data-act="tab" data-v="set"><span class="i">⚙️</span>ตั้งค่า</button>
 </nav>
-
 <div id="sheet"><div class="bg" data-act="close"></div><div class="panel" id="sheetBody"></div></div>
 <input type="file" id="slipIn" accept="image/*" hidden>
 <input type="file" id="impIn" accept="application/json,.json" hidden>
 <div id="toast"></div>
-
 <script>
 'use strict';
-/* ================= ข้อมูล ================= */
 const KEY='ledger.v1';
 const DEF=()=>({ver:1,entries:[],
-  cats:{exp:['อาหาร','ค่าใช้จ่ายลูก','ให้ภรรยา','ของใช้ในบ้าน','อื่นๆ'],inc:['เงินเดือน','รายได้เสริม','อื่นๆ']},
+  cats:{exp:['อาหาร','กาแฟ','ค่าใช้จ่ายลูก','ให้ภรรยา','ของใช้ในบ้าน','ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน','อื่นๆ'],inc:['เงินเดือน','รายได้เสริม','อื่นๆ']},
   quick:[
-    {id:'q1',type:'exp',cat:'อาหาร',amount:60,note:'ข้าวมื้อ',label:'ข้าวมื้อ'},
-    {id:'q2',type:'exp',cat:'อาหาร',amount:50,note:'กาแฟ',label:'กาแฟ'},
+    {id:'q1',type:'exp',cat:'อาหาร',amount:60,note:'ค่าอาหาร',label:'ค่าอาหาร'},
+    {id:'q2',type:'exp',cat:'กาแฟ',amount:50,note:'กาแฟ',label:'กาแฟ'},
     {id:'q3',type:'exp',cat:'ค่าใช้จ่ายลูก',amount:null,note:'',label:'ลูก'},
     {id:'q4',type:'exp',cat:'ให้ภรรยา',amount:null,note:'',label:'ให้ภรรยา'},
     {id:'q5',type:'exp',cat:'ของใช้ในบ้าน',amount:null,note:'',label:'ของใช้บ้าน'}
-  ],lastExport:null});
+  ],lastExport:null,annualCats:1});
 let S=load();
-function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);return Object.assign(DEF(),o)}}catch(e){}return DEF()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);const s=Object.assign(DEF(),o);if(Array.isArray(s.quick))s.quick.forEach(q=>{if(q.id==='q1'&&(q.label==='ข้าวมื้อ'||q.note==='ข้าวมื้อ')){q.label='ค่าอาหาร';q.note='ค่าอาหาร'}if(q.id==='q2'){q.cat='กาแฟ';q.label=q.label||'กาแฟ'}});if(s.cats&&s.cats.exp&&!s.cats.exp.includes('กาแฟ'))s.cats.exp.splice(1,0,'กาแฟ');if(!o.annualCats&&s.cats&&Array.isArray(s.cats.exp)){const at=['ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน'].filter(c=>!s.cats.exp.includes(c));let i=s.cats.exp.indexOf('อื่นๆ');if(i<0)i=s.cats.exp.length;s.cats.exp.splice(i,0,...at);s.annualCats=1}return s}}catch(e){}return DEF()}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('บันทึกลงเครื่องไม่สำเร็จ: '+e.message+'\nลองส่งออกข้อมูลสำรองไว้ก่อน')}}
-
-/* ================= ตัวช่วย ================= */
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const todayStr=()=>ymd(new Date());
@@ -131,7 +125,8 @@ const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)?
 const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const dayLabel=s=>pd(s).toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short'});
 const monLabel=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,1).toLocaleDateString('th-TH',{month:'long',year:'numeric'});
-const ICONS={'อาหาร':'🍚','ค่าใช้จ่ายลูก':'🧒','ให้ภรรยา':'💝','ของใช้ในบ้าน':'🏠','เงินเดือน':'💼','รายได้เสริม':'💰','อื่นๆ':'📝'};
+const ANNUAL_CATS=['ค่าส่วนกลาง','ค่าเก็บขยะ','ค่าเทอมลูก','ค่าประกัน'];
+const ICONS={'ค่าส่วนกลาง':'🏘️','ค่าเก็บขยะ':'🗑️','ค่าเทอมลูก':'🎓','ค่าประกัน':'🛡️','อาหาร':'🍚','กาแฟ':'☕','ค่าใช้จ่ายลูก':'🧒','ให้ภรรยา':'💝','ของใช้ในบ้าน':'🏠','เงินเดือน':'💼','รายได้เสริม':'💰','อื่นๆ':'📝'};
 const ico=c=>ICONS[c]||'🔖';
 const cats=t=>S.cats[t]||[];
 const sumBy=(a,t)=>a.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
@@ -152,19 +147,13 @@ function toastBackup(){const t=$('#toast');t.innerHTML=`จดใหม่ ${pen
 function checkBackupNudge(delay){const p=pending();if(p>0&&p%BK_COUNT===0)setTimeout(toastBackup,delay)}
 let toastT;
 function toast(msg,undoId){const t=$('#toast');t.innerHTML=esc(msg)+(undoId?` <button data-act="undo" data-id="${undoId}">เลิกทำ</button>`:'');t.style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',undoId?4500:2200)}
-
-/* ================= UI state ================= */
 const ui={tab:'home',period:'month',cursor:todayStr().slice(0,7),q:''};
 const inRange=e=>e.date.startsWith(ui.period==='month'?ui.cursor.slice(0,7):ui.cursor.slice(0,4));
-function shift(n){
-  if(ui.period==='month'){const d=new Date(+ui.cursor.slice(0,4),+ui.cursor.slice(5,7)-1+n,1);ui.cursor=`${d.getFullYear()}-${pad(d.getMonth()+1)}`}
-  else ui.cursor=String(+ui.cursor.slice(0,4)+n)+ui.cursor.slice(4);
-}
+function shift(n){if(ui.period==='month'){const d=new Date(+ui.cursor.slice(0,4),+ui.cursor.slice(5,7)-1+n,1);ui.cursor=`${d.getFullYear()}-${pad(d.getMonth()+1)}`}else ui.cursor=String(+ui.cursor.slice(0,4)+n)+ui.cursor.slice(4)}
 const rangeLabel=()=>ui.period==='month'?monLabel(ui.cursor):'ปี '+(+ui.cursor.slice(0,4)+543);
 const navHTML=()=>`<div class="nav2"><button data-act="prev">‹</button><b>${rangeLabel()}</b><button data-act="next">›</button></div>`;
 const periodSeg=()=>`<div class="seg"><button class="${ui.period==='month'?'on':''}" data-act="period" data-v="month">รายเดือน</button><button class="${ui.period==='year'?'on':''}" data-act="period" data-v="year">รายปี</button></div>`;
-
-const row=e=>`<div class="row" data-act="edit" data-id="${e.id}"><div class="ic">${ico(e.cat)}</div><div class="rt"><b>${esc(e.cat)}</b><small>${esc(e.note)}</small></div><div class="amt ${e.type}">${e.type==='exp'?'−':'+'}${fmt(e.amount)}</div></div>`;
+const row=e=>`<div class="row" data-act="edit" data-id="${e.id}"><div class="ic">${ico(e.cat)}</div><div class="rt"><b>${esc(e.cat)}</b><small>${e.annual?'📅 ประจำปี · ':''}${esc(e.note)}</small></div><div class="amt ${e.type}">${e.type==='exp'?'−':'+'}${fmt(e.amount)}</div></div>`;
 
 /* ================= หน้าจอ ================= */
 function vHome(){
@@ -176,7 +165,7 @@ function vHome(){
   <div class="card"><div class="mut">วันนี้</div>
     <div class="grid2"><div><div class="mut">จ่าย</div><div class="big exp">${fmt(sumBy(te,'exp'))}</div></div>
     <div><div class="mut">รับ</div><div class="big inc">${fmt(sumBy(te,'inc'))}</div></div></div>
-    <div class="mut" style="margin-top:10px">เดือนนี้: จ่าย <b class="exp">${fmt(sumBy(me,'exp'))}</b> · รับ <b class="inc">${fmt(sumBy(me,'inc'))}</b> · เหลือ <b>${fmt(sumBy(me,'inc')-sumBy(me,'exp'))}</b></div></div>
+    <div class="mut" style="margin-top:10px">เดือนนี้: จ่าย <b class="exp">${fmt(sumBy(me.filter(e=>!e.annual),'exp'))}</b>${sumBy(me.filter(e=>e.annual),'exp')?` (+ประจำปี <b class="exp">${fmt(sumBy(me.filter(e=>e.annual),'exp'))}</b>)`:''} · รับ <b class="inc">${fmt(sumBy(me,'inc'))}</b> · เหลือ <b>${fmt(sumBy(me,'inc')-sumBy(me,'exp'))}</b></div></div>
   <h2>ปุ่มด่วน (แตะ = บันทึกวันนี้ทันที)</h2>
   <div class="quick">${S.quick.map(q=>`<button class="q" data-act="quick" data-id="${q.id}"><b>${ico(q.cat)} ${esc(q.label)}</b><small>${q.amount?'฿'+fmt(q.amount):'ระบุจำนวนเอง'}</small></button>`).join('')||'<span class="mut">ยังไม่มีปุ่มด่วน — ติ๊ก “บันทึกเป็นปุ่มด่วน” ตอนเพิ่มรายการ</span>'}</div>
   <div class="btnrow"><button class="btn" data-act="add">＋ เพิ่มรายการ</button><button class="btn ghost" data-act="scan">📷 อ่านสลิป</button></div>
@@ -197,18 +186,20 @@ function vHist(){return `<h1>📒 ประวัติ</h1>${periodSeg()}${navH
 
 function vSum(){
   const a=S.entries.filter(inRange),ex=sumBy(a,'exp'),inc=sumBy(a,'inc');
-  const grp=t=>{const m={};a.filter(e=>e.type===t).forEach(e=>m[e.cat]=(m[e.cat]||0)+e.amount);return Object.entries(m).sort((x,y)=>y[1]-x[1])};
-  const catHTML=(t,tot)=>grp(t).map(([c,v])=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>${ico(c)} ${esc(c)}</span><span><b>${fmt(v)}</b> <span class="mut">${tot?Math.round(v/tot*100):0}%</span></span></div><div class="bar ${t==='exp'?'e':''}"><i style="width:${tot?v/tot*100:0}%"></i></div></div>`).join('')||'<div class="mut">ไม่มีข้อมูล</div>';
+  const exA=sumBy(a.filter(e=>e.annual),'exp'),exO=ex-exA,yr=+ui.cursor.slice(0,4),yearAnn=sumBy(S.entries.filter(e=>e.annual&&e.date.startsWith(String(yr))),'exp');
+  const grp=(t,f=()=>true)=>{const m={};a.filter(e=>e.type===t&&f(e)).forEach(e=>m[e.cat]=(m[e.cat]||0)+e.amount);return Object.entries(m).sort((x,y)=>y[1]-x[1])};
+  const catHTML=(t,tot,f)=>grp(t,f).map(([c,v])=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>${ico(c)} ${esc(c)}</span><span><b>${fmt(v)}</b> <span class="mut">${tot?Math.round(v/tot*100):0}%</span></span></div><div class="bar ${t==='exp'?'e':''}"><i style="width:${tot?v/tot*100:0}%"></i></div></div>`).join('')||'<div class="mut">ไม่มีข้อมูล</div>';
   let buckets=[];
   if(ui.period==='month'){const y=+ui.cursor.slice(0,4),m=+ui.cursor.slice(5,7),n=new Date(y,m,0).getDate();
-    for(let d=1;d<=n;d++){const k=`${ui.cursor}-${pad(d)}`;buckets.push({l:d,v:sumBy(a.filter(e=>e.date===k),'exp')})}}
-  else for(let m=1;m<=12;m++){const k=`${ui.cursor.slice(0,4)}-${pad(m)}`;buckets.push({l:m,v:sumBy(a.filter(e=>e.date.startsWith(k)),'exp')})}
-  const mx=Math.max(...buckets.map(b=>b.v),1),days=new Set(a.filter(e=>e.type==='exp').map(e=>e.date)).size;
+    for(let d=1;d<=n;d++){const k=`${ui.cursor}-${pad(d)}`;buckets.push({l:d,v:sumBy(a.filter(e=>e.date===k&&!e.annual),'exp')})}}
+  else for(let m=1;m<=12;m++){const k=`${ui.cursor.slice(0,4)}-${pad(m)}`;buckets.push({l:m,v:sumBy(a.filter(e=>e.date.startsWith(k)&&!e.annual),'exp')})}
+  const mx=Math.max(...buckets.map(b=>b.v),1),days=new Set(a.filter(e=>e.type==='exp'&&!e.annual).map(e=>e.date)).size;
   return `<h1>📊 สรุป</h1>${periodSeg()}${navHTML()}
-  <div class="card"><div class="grid2"><div><div class="mut">รายจ่าย</div><div class="big exp">${fmt(ex)}</div></div><div><div class="mut">รายรับ</div><div class="big inc">${fmt(inc)}</div></div></div>
-  <div style="margin-top:10px">คงเหลือ <b class="${inc-ex<0?'exp':'inc'}">${fmt(inc-ex)}</b> บาท${days&&ui.period==='month'?` · เฉลี่ยจ่าย/วัน ${fmt(Math.round(ex/days))}`:''}</div></div>
-  <div class="card"><b>รายจ่าย${ui.period==='month'?'รายวัน':'รายเดือน'}</b><div class="chart">${buckets.map(b=>`<div style="height:${b.v/mx*100}%" title="${b.l}: ${fmt(b.v)}"></div>`).join('')}</div><div class="lbls"><span>${buckets[0].l}</span><span>${buckets[buckets.length-1].l}</span></div></div>
-  <div class="card"><b>รายจ่ายตามหมวด</b>${catHTML('exp',ex)}</div>
+  <div class="card"><div class="grid2"><div><div class="mut">รายจ่ายทั่วไป</div><div class="big exp">${fmt(exO)}</div></div><div><div class="mut">รายรับ</div><div class="big inc">${fmt(inc)}</div></div></div>
+  <div style="margin-top:10px">จ่ายรวม ${fmt(ex)} · คงเหลือ <b class="${inc-ex<0?'exp':'inc'}">${fmt(inc-ex)}</b> บาท${days&&ui.period==='month'?` · เฉลี่ยทั่วไป/วัน ${fmt(Math.round(exO/days))}`:''}</div></div>
+  <div class="card"><b>📅 รายจ่ายประจำปี/งวด</b><div class="grid2" style="margin-top:6px"><div><div class="mut">${ui.period==='month'?'เดือนนี้':'ปีนี้'}</div><div class="big exp">${fmt(exA)}</div></div><div><div class="mut">ทั้งปี ${yr+543} ÷ 12 = กันไว้/เดือน</div><div class="big">${fmt(Math.round(yearAnn/12))}</div></div></div><div style="margin-top:8px">${a.some(e=>e.annual&&e.type==='exp')?sorted(a.filter(e=>e.annual&&e.type==='exp')).map(row).join(''):'<div class="mut">ยังไม่มีรายการประจำปีในช่วงนี้</div>'}</div></div>
+  <div class="card"><b>รายจ่ายทั่วไป${ui.period==='month'?'รายวัน':'รายเดือน'}</b><div class="chart">${buckets.map(b=>`<div style="height:${b.v/mx*100}%" title="${b.l}: ${fmt(b.v)}"></div>`).join('')}</div><div class="lbls"><span>${buckets[0].l}</span><span>${buckets[buckets.length-1].l}</span></div></div>
+  <div class="card"><b>รายจ่ายทั่วไปตามหมวด</b>${catHTML('exp',exO,e=>!e.annual)}</div>
   <div class="card"><b>รายรับตามหมวด</b>${catHTML('inc',inc)}</div>`;
 }
 
@@ -220,7 +211,7 @@ function vSet(){
    <p class="tip">ข้อมูลทั้งหมดอยู่ในเครื่องนี้ (${S.entries.length} รายการ) · สำรองล่าสุด: <b>${last}</b><br>⚠️ ถ้าลบไอคอนออกจากหน้าจอโฮม ข้อมูลจะหายหมด ต้องมีไฟล์สำรองไว้เสมอ<br>ก่อนเปลี่ยนเครื่อง: กด “ส่งออก JSON” แล้วเก็บไฟล์ไว้ใน iCloud Drive/ไฟล์ ในเครื่องใหม่กด “นำเข้า” เลือกไฟล์นั้น</p>
    <div class="btnrow" style="margin:6px 0"><button class="btn" data-act="exjson">ส่งออก JSON (ทั้งหมด)</button></div>
    <div class="btnrow" style="margin:6px 0"><button class="btn ghost" data-act="excsv">ส่งออก CSV (เปิดใน Excel)</button><button class="btn ghost" data-act="import">นำเข้าไฟล์ JSON</button></div></div>
-  <div class="card"><b>⚡ ปุ่มด่วน</b>${S.quick.map(q=>`<div class="li"><span>${ico(q.cat)} ${esc(q.label)} <span class="mut">${q.amount?'฿'+fmt(q.amount):''}</span></span><button data-act="delquick" data-id="${q.id}">×</button></div>`).join('')||'<div class="mut">ไม่มี</div>'}<p class="tip">เพิ่มปุ่มใหม่: ตอนเพิ่มรายการให้ติ๊ก “บันทึกเป็นปุ่มด่วน”</p></div>
+  <div class="card"><b>⚡ ปุ่มด่วน</b>${S.quick.map(q=>`<div class="li"><span>${ico(q.cat)} ${esc(q.label)} <span class="mut">${q.amount?'฿'+fmt(q.amount):''}</span></span><button data-act="delquick" data-id="${q.id}">×</button></div>`).join('')||'<div class="mut">ไม่มี</div>'}<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><b style="font-size:14px">เพิ่มปุ่มด่วนใหม่</b><div class="add" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:8px"><input id="nq-label" placeholder="ชื่อปุ่ม เช่น ค่าอาหาร, BTS"><div style="display:flex;gap:8px"><select id="nq-type" style="flex:1;padding:10px"><option value="exp">รายจ่าย</option><option value="inc">รายรับ</option></select><select id="nq-cat" style="flex:1.4;padding:10px">${cats('exp').map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div><input id="nq-amount" inputmode="decimal" placeholder="จำนวนเงิน (ว่างได้ = ใส่ตอนกด)"><label class="cb" style="margin:0"><input type="checkbox" id="nq-annual">📅 เป็นรายจ่ายประจำปี/งวด</label><button class="btn" data-act="addquick" style="width:100%">+ เพิ่มปุ่มด่วน</button></div></div></div>
   ${catBlock('exp','หมวดรายจ่าย')}${catBlock('inc','หมวดรายรับ')}
   <div class="card"><b>🔒 ความปลอดภัยข้อมูล</b><p class="tip">ไม่มีเซิร์ฟเวอร์ ข้อมูลไม่ถูกส่งไปที่ใด (ยกเว้นตอนอ่านสลิป ที่ต้องโหลดตัวอ่านภาษาไทยจากอินเทอร์เน็ต ภาพสลิปไม่ถูกอัปโหลด)<br>⚠️ iPhone อาจล้างข้อมูลเว็บที่ไม่ได้เปิดนานๆ ให้ <b>Add to Home Screen</b> และสำรองเป็นประจำ</p>
    <div class="btnrow" style="margin:6px 0"><button class="btn ghost" data-act="persist">ขอให้เครื่องเก็บข้อมูลถาวร</button></div></div>
@@ -234,14 +225,9 @@ function render(){
 
 /* ================= ฟอร์มเพิ่ม/แก้ไข ================= */
 let form=null,ocrMsg='';
-function openSheet(e,pre){
-  form=e?{...e,amount:String(e.amount),saveQuick:false}:{id:null,type:'exp',amount:'',cat:'',note:'',date:todayStr(),saveQuick:false,...pre};
-  if(!form.cat)form.cat=cats(form.type)[0]||'อื่นๆ';
-  ocrMsg='';drawSheet();$('#sheet').classList.add('open');
-  if(!e&&!(pre&&pre.amount)){const a=$('#f-amt');a&&a.focus()}
-}
+function openSheet(e,pre){form=e?{...e,amount:String(e.amount),saveQuick:false,annual:!!e.annual}:{id:null,type:'exp',amount:'',cat:'',note:'',date:todayStr(),saveQuick:false,annual:false,...pre};if(!form.cat)form.cat=cats(form.type)[0]||'อื่นๆ';ocrMsg='';drawSheet();$('#sheet').classList.add('open')}
 function closeSheet(){$('#sheet').classList.remove('open');form=null}
-function syncForm(){if(!form||!$('#f-amt'))return;form.amount=$('#f-amt').value;form.note=$('#f-note').value;form.date=$('#f-date').value;form.saveQuick=$('#f-q').checked}
+function syncForm(){if(!form||!$('#f-amt'))return;form.amount=$('#f-amt').value;form.note=$('#f-note').value;form.date=$('#f-date').value;form.saveQuick=$('#f-q').checked;form.annual=!!($('#f-an')&&$('#f-an').checked)}
 function drawSheet(){
   const f=form,editing=!!f.id;
   $('#sheetBody').innerHTML=`
@@ -251,6 +237,7 @@ function drawSheet(){
   <div class="chips">${cats(f.type).map(c=>`<button class="chip ${c===f.cat?'on':''}" data-act="pickcat" data-v="${esc(c)}">${ico(c)} ${esc(c)}</button>`).join('')}</div>
   <div class="field"><label>หมายเหตุ</label><input id="f-note" placeholder="เช่น ข้าวกลางวัน, นมลูก" value="${esc(f.note)}"></div>
   <div class="field"><label>วันที่</label><input id="f-date" type="date" value="${esc(f.date)}"></div>
+  ${f.type==='exp'?`<label class="cb"><input type="checkbox" id="f-an" ${f.annual?'checked':''}>📅 รายจ่ายประจำปี/งวด (ค่าส่วนกลาง ค่าเทอม ประกัน ฯลฯ)</label>`:''}
   <label class="cb"><input type="checkbox" id="f-q" ${f.saveQuick?'checked':''}>บันทึกเป็นปุ่มด่วน</label>
   <div class="btnrow" style="margin-top:4px"><button class="btn ghost" data-act="scanfile">📷 อ่านจากสลิป</button></div>
   <div class="ocr" id="ocr">${esc(ocrMsg)}</div>
@@ -331,7 +318,7 @@ async function exportJSON(){
 }
 async function exportCSV(){
   const q=v=>`"${String(v).replace(/"/g,'""')}"`;
-  const rows=['วันที่,ประเภท,หมวด,จำนวน,หมายเหตุ',...sorted(S.entries).reverse().map(e=>[e.date,e.type==='exp'?'รายจ่าย':'รายรับ',q(e.cat),e.amount,q(e.note)].join(','))];
+  const rows=['วันที่,ประเภท,หมวด,จำนวน,หมายเหตุ,ประจำปี',...sorted(S.entries).reverse().map(e=>[e.date,e.type==='exp'?'รายจ่าย':'รายรับ',q(e.cat),e.amount,q(e.note),e.annual?'ใช่':''].join(','))];
   await shareOrDownload(`money-${todayStr()}.csv`,'text/csv;charset=utf-8','\ufeff'+rows.join('\n'));
 }
 $('#impIn').addEventListener('change',async ev=>{
@@ -340,7 +327,7 @@ $('#impIn').addEventListener('change',async ev=>{
     const o=JSON.parse(await f.text());if(!Array.isArray(o.entries))throw new Error('ไฟล์ไม่ถูกต้อง');
     const have=new Set(S.entries.map(e=>e.id)),add=o.entries.filter(e=>e&&e.id&&e.date&&e.amount>0&&!have.has(e.id));
     if(!confirm(`พบ ${o.entries.length} รายการ (ใหม่ ${add.length})\nตกลง = รวมเข้ากับข้อมูลเดิม`))return;
-    S.entries.push(...add.map(e=>({id:e.id,type:e.type==='inc'?'inc':'exp',amount:+e.amount,cat:String(e.cat||'อื่นๆ'),note:String(e.note||''),date:String(e.date),ts:e.ts||Date.now()})));
+    S.entries.push(...add.map(e=>({id:e.id,type:e.type==='inc'?'inc':'exp',amount:+e.amount,cat:String(e.cat||'อื่นๆ'),note:String(e.note||''),date:String(e.date),ts:e.ts||Date.now(),annual:!!e.annual})));
     ['exp','inc'].forEach(t=>(o.cats?.[t]||[]).forEach(c=>{if(!S.cats[t].includes(c))S.cats[t].push(c)}));
     const qh=new Set(S.quick.map(q=>q.id));(o.quick||[]).forEach(q=>{if(q&&!qh.has(q.id))S.quick.push(q)});
     persist();render();toast(`นำเข้า ${add.length} รายการแล้ว`);
@@ -356,20 +343,20 @@ const ACT={
   scanfile:()=>{syncForm();$('#slipIn').click()},
   close:()=>closeSheet(),
   edit:t=>{const e=S.entries.find(x=>x.id===t.dataset.id);if(e)openSheet(e)},
-  settype:t=>{syncForm();form.type=t.dataset.v;form.cat=cats(form.type)[0]||'อื่นๆ';drawSheet()},
-  pickcat:t=>{syncForm();form.cat=t.dataset.v;drawSheet()},
+  settype:t=>{syncForm();form.type=t.dataset.v;if(form.type!=='exp')form.annual=false;form.cat=cats(form.type)[0]||'อื่นๆ';drawSheet()},
+  pickcat:t=>{syncForm();form.cat=t.dataset.v;if(ANNUAL_CATS.includes(form.cat)&&form.type==='exp')form.annual=true;drawSheet()},
   save:()=>{
     syncForm();const amt=num(form.amount);if(!(amt>0))return toast('ใส่จำนวนเงินก่อน');
-    const rec={id:form.id||uid(),type:form.type,amount:amt,cat:form.cat,note:form.note.trim(),date:form.date||todayStr(),ts:Date.now()};
+    const rec={id:form.id||uid(),type:form.type,amount:amt,cat:form.cat,note:form.note.trim(),date:form.date||todayStr(),ts:Date.now(),annual:form.type==='exp'&&!!form.annual};
     if(form.id){const i=S.entries.findIndex(e=>e.id===form.id);if(i>=0)S.entries[i]={...S.entries[i],...rec,ts:S.entries[i].ts}}else S.entries.push(rec);
-    if(form.saveQuick)S.quick.push({id:uid(),type:rec.type,cat:rec.cat,amount:amt,note:rec.note,label:rec.note||rec.cat});
+    if(form.saveQuick)S.quick.push({id:uid(),type:rec.type,cat:rec.cat,amount:amt,note:rec.note,label:rec.note||rec.cat,annual:!!rec.annual});
     const isNew=!form.id;persist();closeSheet();render();toast('บันทึกแล้ว ✓');if(isNew)checkBackupNudge(2400);
   },
   del:()=>{if(!confirm('ลบรายการนี้?'))return;S.entries=S.entries.filter(e=>e.id!==form.id);persist();closeSheet();render();toast('ลบแล้ว')},
   quick:t=>{
     const q=S.quick.find(x=>x.id===t.dataset.id);if(!q)return;
-    if(!q.amount)return openSheet(null,{type:q.type,cat:q.cat,note:q.note});
-    const rec={id:uid(),type:q.type,amount:q.amount,cat:q.cat,note:q.note,date:todayStr(),ts:Date.now()};
+    if(!q.amount)return openSheet(null,{type:q.type,cat:q.cat,note:q.note,annual:!!q.annual});
+    const rec={id:uid(),type:q.type,amount:q.amount,cat:q.cat,note:q.note,date:todayStr(),ts:Date.now(),annual:!!q.annual};
     S.entries.push(rec);persist();render();toast(`บันทึก ${q.label} ฿${fmt(q.amount)}`,rec.id);checkBackupNudge(4800);
   },
   undo:t=>{S.entries=S.entries.filter(e=>e.id!==t.dataset.id);persist();render();$('#toast').style.display='none'},
@@ -379,14 +366,13 @@ const ACT={
   addcat:t=>{const i=$('#nc-'+t.dataset.t),v=i.value.trim();if(!v)return;if(!S.cats[t.dataset.t].includes(v))S.cats[t.dataset.t].push(v);persist();render()},
   delcat:t=>{if(confirm('ลบหมวดนี้? (รายการเก่ายังอยู่)')){S.cats[t.dataset.t].splice(+t.dataset.i,1);persist();render()}},
   delquick:t=>{S.quick=S.quick.filter(q=>q.id!==t.dataset.id);persist();render()},
+  addquick:()=>{const label=($('#nq-label')||{}).value?.trim();if(!label)return toast('ใส่ชื่อปุ่มก่อน');const type=($('#nq-type')||{}).value||'exp';const cat=($('#nq-cat')||{}).value||cats(type)[0]||'อื่นๆ';const raw=($('#nq-amount')||{}).value;const amount=raw!==''&&raw!=null?num(raw):null;if(amount!==null&&!(amount>0))return toast('จำนวนเงินไม่ถูกต้อง');const annual=type==='exp'&&!!($('#nq-annual')&&$('#nq-annual').checked);S.quick.push({id:uid(),type,cat,amount,note:label,label,annual});persist();render();toast('เพิ่มปุ่มด่วนแล้ว ✓')},
   persist:async()=>{const ok=navigator.storage&&navigator.storage.persist?await navigator.storage.persist():false;toast(ok?'เครื่องจะเก็บข้อมูลถาวรแล้ว ✓':'เครื่องไม่รับรอง — ให้ Add to Home Screen และสำรองเป็นประจำ')},
   wipe:()=>{if(!confirm('ลบข้อมูลทั้งหมดในเครื่องนี้? (ควรส่งออกสำรองก่อน)'))return;if(prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน')!=='ลบ')return;S=DEF();persist();render();toast('ลบข้อมูลแล้ว')}
 };
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act]');if(t&&ACT[t.dataset.act]){ACT[t.dataset.act](t,ev)}});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){ui.q=ev.target.value;$('#list').innerHTML=histList()}});
-
-/* ================= เริ่มต้น ================= */
-try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+document.addEventListener('change',ev=>{if(ev.target.id==='nq-type'){const catSel=$('#nq-cat');if(!catSel)return;catSel.innerHTML=cats(ev.target.value).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 render();
 </script>
